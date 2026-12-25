@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>快手下载</title>
+  <link rel="stylesheet" href="../kit/ui/kit.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body class="kit">
+  <header class="kit-header">
+    <div class="kit-brand">
+      <img src="../icon.png" alt="">
+      <h1 data-kit-text="title">快手下载</h1>
+      <span class="kit-muted" data-kit-text="version"></span>
+    </div>
+    <nav class="kit-tabs">
+      <button class="kit-tab active" data-view="parse">链接下载</button>
+      <button class="kit-tab" data-view="profile">主页下载</button>
+      <button class="kit-tab" data-view="search">搜索</button>
+      <button class="kit-tab" data-view="live">直播录制 <span class="kit-count kit-hidden" id="live-count"></span></button>
+      <button class="kit-tab" data-view="jobs">任务 <span class="kit-count kit-hidden" id="job-count"></span></button>
+      <button class="kit-tab" data-view="history">历史</button>
+      <button class="kit-tab" data-view="settings">设置</button>
+    </nav>
+    <div class="kit-header-actions">
+      <span class="kit-badge" id="whoami" role="button" tabindex="0">登录状态读取中…</span>
+      <button class="kit-btn sm ghost" data-kit="open-dir">打开下载目录</button>
+    </div>
+  </header>
+
+  <main class="kit-main">
+    <div class="kit-banner warn kit-hidden" id="verify-banner">
+      <div class="kit-grow">
+        <strong id="verify-title">快手需要验证</strong>
+        <div id="verify-text" class="verify-text"></div>
+      </div>
+      <div class="kit-row nowrap">
+        <button class="kit-btn sm primary" id="verify-login">在插件里登录快手</button>
+        <button class="kit-btn sm ghost" id="verify-close">关闭</button>
+      </div>
+    </div>
+
+    <!-- 链接下载 -->
+    <section class="kit-view active" id="view-parse">
+      <div class="kit-card">
+        <div class="kit-card-body kit-hero">
+          <textarea id="input" class="kit-textarea" rows="4" placeholder="粘贴快手作品、主页或直播间链接，可以直接粘贴 App 里复制的分享文案，一次可以粘贴多条（Ctrl+Enter 解析）"></textarea>
+          <div class="kit-row">
+            <button class="kit-btn primary" id="btn-parse">解析</button>
+            <button class="kit-btn" id="btn-paste">粘贴并解析</button>
+            <button class="kit-btn ghost" id="btn-clear">清空结果</button>
+            <span class="kit-spacer"></span>
+            <span class="kit-muted" id="parse-status"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="kit-banner info kit-hidden" id="clip-banner">
+        <span class="kit-grow kit-ellipsis" id="clip-text"></span>
+        <button class="kit-btn sm primary" id="clip-parse">解析</button>
+        <button class="kit-btn sm ghost" id="clip-ignore">忽略</button>
+      </div>
+
+      <div class="kit-card">
+        <div class="kit-card-body options">
+          <label class="opt">画质
+            <select class="kit-select" data-setting="quality">
+              <option value="best">最高画质</option>
+              <option value="1080">不超过 1080P</option>
+              <option value="720">不超过 720P</option>
+              <option value="540">不超过 540P（省空间）</option>
+            </select>
+          </label>
+          <label class="opt">编码
+            <select class="kit-select" data-setting="codec">
+              <option value="h264">H.264（兼容性最好）</option>
+              <option value="hevc">H.265（体积更小）</option>
+            </select>
+          </label>
+          <label class="kit-check"><input type="checkbox" data-setting="saveCover"> 同时保存封面</label>
+          <label class="kit-check"><input type="checkbox" data-setting="atlasMusic"> 图集保存背景音乐</label>
+          <hr class="kit-divider">
+          <div id="account"></div>
+        </div>
+      </div>
+
+      <div id="errors"></div>
+      <div id="batch-bar" class="kit-hidden"></div>
+      <div id="results" class="kit-stack"></div>
+
+      <div class="kit-empty" id="parse-empty">
+        <div class="kit-empty-icon">🎬</div>
+        <div class="kit-empty-title">粘贴链接开始下载</div>
+        <div>支持这些链接：</div>
+        <div class="support-list">
+          <span class="kit-chip">作品 kuaishou.com/short-video/…</span>
+          <span class="kit-chip">分享短链 v.kuaishou.com/…</span>
+          <span class="kit-chip">图集</span>
+          <span class="kit-chip">主页 kuaishou.com/profile/…</span>
+          <span class="kit-chip">主页 v.kuaishou.com/u/…</span>
+          <span class="kit-chip">直播间 live.kuaishou.com/u/…</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 主页下载 -->
+    <section class="kit-view" id="view-profile">
+      <div class="kit-card">
+        <div class="kit-card-body kit-hero">
+          <div class="kit-row">
+            <input class="kit-input kit-grow" id="profile-input" placeholder="主页链接、分享链接或快手号">
+            <button class="kit-btn primary" id="btn-profile">读取作品</button>
+          </div>
+          <div class="kit-muted hint-line">
+            一次最多读取 <span id="max-profile">300</span> 个作品（可在设置里调整）。未登录时快手往往不让查看主页列表，建议先登录。
+            <span id="profile-status"></span>
+          </div>
+        </div>
+      </div>
+      <div id="profile-result" class="kit-stack"></div>
+      <div class="kit-empty" id="profile-empty">
+        <div class="kit-empty-icon">👤</div>
+        <div class="kit-empty-title">批量下载一个主播的作品</div>
+        <div>输入主页链接或快手号，读取后可以勾选、跳过已下载的作品。</div>
+      </div>
+    </section>
+
+    <!-- 搜索 -->
+    <section class="kit-view" id="view-search">
+      <div class="kit-card">
+        <div class="kit-card-body kit-hero">
+          <div class="kit-row">
+            <input class="kit-input kit-grow" id="search-input" placeholder="搜索快手作品关键词" maxlength="100">
+            <button class="kit-btn primary" id="btn-search">搜索</button>
+          </div>
+          <div class="kit-muted hint-line">搜索需要登录快手；未登录时快手通常会要求验证。 <span id="search-status"></span></div>
+        </div>
+      </div>
+      <div id="search-result" class="kit-stack"></div>
+      <div class="kit-empty" id="search-empty">
+        <div class="kit-empty-icon">🔎</div>
+        <div class="kit-empty-title">按关键词找作品</div>
+        <div>搜到的作品可以直接勾选下载。</div>
+      </div>
+    </section>
+
+    <!-- 直播录制 -->
+    <section class="kit-view" id="view-live">
+      <div class="kit-banner info kit-hidden" id="leftover-banner"></div>
+
+      <div class="kit-card">
+        <div class="kit-card-header">
+          <h3>录制直播</h3>
+          <span class="kit-sub">录制中关掉窗口不会停止；停止后自动合并成 mp4</span>
+        </div>
+        <div class="kit-card-body">
+          <div class="kit-row">
+            <input class="kit-input kit-grow" id="live-input" placeholder="直播间链接、主页链接或快手号">
+            <button class="kit-btn primary" id="btn-live-check">查询直播间</button>
+          </div>
+          <div id="live-room"></div>
+        </div>
+      </div>
+
+      <div class="kit-card">
+        <div class="kit-card-header">
+          <h3>正在录制</h3>
+          <span class="kit-sub" id="rec-sub"></span>
+        </div>
+        <div class="kit-card-body flush" id="recordings"></div>
+      </div>
+
+      <div class="kit-card">
+        <div class="kit-card-header">
+          <h3>开播自动录制</h3>
+          <span class="kit-sub" id="monitor-sub"></span>
+          <span class="kit-spacer"></span>
+          <button class="kit-btn sm" id="btn-monitor-check">立即检查</button>
+        </div>
+        <div class="kit-card-body">
+          <div class="kit-row monitor-config">
+            <label class="kit-check"><input type="checkbox" data-setting="monitorEnabled"> 开启监控（主播开播后自动开始录制）</label>
+            <label class="opt">检查间隔
+              <select class="kit-select" data-setting="monitorInterval">
+                <option value="30">30 秒</option>
+                <option value="60">1 分钟</option>
+                <option value="120">2 分钟</option>
+                <option value="300">5 分钟</option>
+                <option value="600">10 分钟</option>
+                <option value="1800">30 分钟</option>
+              </select>
+            </label>
+          </div>
+          <div class="kit-row">
+            <input class="kit-input kit-grow" id="monitor-input" placeholder="添加主播：直播间链接、主页链接或快手号">
+            <button class="kit-btn" id="btn-monitor-add">添加</button>
+          </div>
+        </div>
+        <div class="kit-card-body flush" id="monitors"></div>
+      </div>
+    </section>
+
+    <!-- 任务 -->
+    <section class="kit-view" id="view-jobs">
+      <div class="kit-card">
+        <div class="kit-card-header">
+          <h3>下载与录制任务</h3>
+          <span class="kit-sub">关闭窗口后任务会继续进行</span>
+          <span class="kit-spacer"></span>
+          <button class="kit-btn sm ghost" id="btn-clear-jobs">清除已结束</button>
+        </div>
+        <div class="kit-card-body flush" id="jobs"></div>
+      </div>
+    </section>
+
+    <!-- 历史 -->
+    <section class="kit-view" id="view-history">
+      <div class="kit-card">
+        <div class="kit-card-body" id="history"></div>
+      </div>
+    </section>
+
+    <!-- 设置 -->
+    <section class="kit-view" id="view-settings">
+      <div class="kit-card">
+        <div class="kit-card-header"><h3>下载位置</h3></div>
+        <div class="kit-card-body kit-form">
+          <div class="kit-field">
+            <label>保存到</label>
+            <div class="kit-row nowrap">
+              <input class="kit-input kit-grow" data-setting="downloadDir" readonly placeholder="默认：客户端下载目录">
+              <button class="kit-btn" data-pick-dir="downloadDir">选择…</button>
+              <button class="kit-btn ghost" id="btn-reset-dir">恢复默认</button>
+            </div>
+            <div class="kit-hint">当前：<span data-kit-text="download-dir"></span>。直播录像保存在其中的「直播录制」文件夹。</div>
+          </div>
+          <label class="kit-check"><input type="checkbox" data-setting="listSubdir"> 主页批量下载时按作者建子文件夹</label>
+          <label class="kit-check"><input type="checkbox" data-setting="skipDownloaded"> 跳过已经下载过的作品（文件还在时）</label>
+          <label class="kit-check"><input type="checkbox" data-setting="watchClipboard"> 切回窗口时识别剪贴板里的快手链接</label>
+        </div>
+      </div>
+
+      <div class="kit-card">
+        <div class="kit-card-header"><h3>作品下载</h3></div>
+        <div class="kit-card-body kit-form">
+          <div class="kit-field">
+            <label>文件命名</label>
+            <input class="kit-input tpl" id="tpl-name" data-setting="nameTemplate" placeholder="{title}">
+            <div class="kit-hint">点下面的变量插入；模板里的 / 会建子文件夹，例如 {author}/{date} {title}</div>
+            <div class="kit-row tpl-vars" id="tpl-vars"></div>
+            <div class="kit-kv"><span class="kit-muted">预览</span><span class="kit-mono" id="preview-name"></span></div>
+            <div class="kit-banner warn kit-hidden" id="tpl-warn"></div>
+          </div>
+          <div class="kit-field">
+            <label>同时下载</label>
+            <select class="kit-select" data-setting="concurrency">
+              <option value="1">1 个</option>
+              <option value="2">2 个</option>
+              <option value="3">3 个</option>
+              <option value="4">4 个</option>
+              <option value="5">5 个</option>
+            </select>
+          </div>
+          <div class="kit-field">
+            <label>主页最多读取</label>
+            <input class="kit-input narrow" type="number" min="1" max="5000" data-setting="maxProfileItems">
+            <div class="kit-hint">作品很多的主播读取时间较长，每页之间会停顿一下，避免访问太快被快手限制</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="kit-card">
+        <div class="kit-card-header"><h3>直播录制</h3></div>
+        <div class="kit-card-body kit-form">
+          <div class="kit-field">
+            <label>录制画质</label>
+            <select class="kit-select" data-setting="liveQuality">
+              <option value="best">最高（蓝光 / 超清）</option>
+              <option value="high">高清</option>
+              <option value="standard">标清（省空间）</option>
+            </select>
+          </div>
+          <div class="kit-field">
+            <label>录制编码</label>
+            <select class="kit-select" data-setting="liveCodec">
+              <option value="h264">H.264（兼容性最好）</option>
+              <option value="hevc">H.265（有则用，体积更小）</option>
+            </select>
+          </div>
+          <div class="kit-field">
+            <label>分段保存</label>
+            <select class="kit-select" data-setting="liveSplitMinutes">
+              <option value="0">不分段（停止后合并成一个文件）</option>
+              <option value="10">每 10 分钟一个文件</option>
+              <option value="30">每 30 分钟一个文件</option>
+              <option value="60">每 1 小时一个文件</option>
+              <option value="120">每 2 小时一个文件</option>
+            </select>
+          </div>
+          <label class="kit-check"><input type="checkbox" data-setting="liveKeepParts"> 合并后保留原始 .ts 片段</label>
+        </div>
+      </div>
+
+      <div class="kit-card">
+        <div class="kit-card-header"><h3>组件</h3></div>
+        <div class="kit-card-body" id="tools"></div>
+      </div>
+
+      <div class="kit-card">
+        <div class="kit-card-body kit-muted about">
+          快手下载只读取快手网页公开的数据，内容权限以当前账号为准。快手要求安全验证或登录时，请按提示登录后再试。
+          下载和录制的内容版权归原作者所有，请仅用于个人学习与备份，转载请取得作者授权。
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="kit-footer"></footer>
+
+  <script src="../kit/ui/kit.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
