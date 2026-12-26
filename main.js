@@ -21,6 +21,7 @@ const SETTINGS = {
   codec: 'h264',
   nameTemplate: '{title}',
   saveCover: false,
+  convertToJpg: true,
   atlasMusic: false,
   listSubdir: true,
   concurrency: 2,
@@ -92,7 +93,8 @@ function prefs(app) {
     liveQuality: ['best', 'high', 'standard'].includes(s.liveQuality) ? s.liveQuality : 'best',
     liveCodec: s.liveCodec === 'hevc' ? 'hevc' : 'h264',
     liveSplitMinutes: clamp(s.liveSplitMinutes, 0, 720, 0),
-    maxProfileItems: clamp(s.maxProfileItems, 1, 5000, 300)
+    maxProfileItems: clamp(s.maxProfileItems, 1, 5000, 300),
+    convertToJpg: s.convertToJpg !== false
   });
 }
 
